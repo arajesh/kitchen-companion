@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kitchen">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Kitchen Companion</title>
+<style>
+  :root {
+    --bg:#070403; --surface:#17110A; --surface2:#1E1509; --card2:#241A10;
+    --text:#F5EFE8; --t2:#C9BBA9; --t3:#8A7F74;
+    --line:rgba(245,239,232,0.09);
+    --amber:#F5A524; --amber-ink:#1A1000;
+    --salmon:#F49A82; --salmon-ink:#40231A;
+    --red:#E5484D; --green:#3ED97E; --rain:#7FB2F0;
+  }
+  #recipesSection { position:relative; }
+  #pfCover { position:absolute; left:0; top:0; right:0; bottom:0; background:#000;
+             z-index:8; overflow:hidden; }
+  #pfCover img { position:absolute; left:0; top:0; width:100%; height:100%;
+                 object-fit:cover; opacity:0; transition:opacity 1.4s ease; }
+  #pfCover img.on { opacity:1; }
+  #pfEmpty { position:absolute; left:0; top:0; right:0; bottom:0; display:flex;
+             flex-direction:column; align-items:center; justify-content:center;
+             color:var(--t2); text-align:center; padding:10px; }
+  #pfEmpty .t { font-family:Georgia, serif; font-size:24px; color:var(--text); margin-bottom:6px; }
+  #pfEmpty .s { font-size:14px; }
+  #pfCap { position:absolute; left:14px; bottom:10px; z-index:2;
+           color:rgba(255,255,255,0.9); font-size:13px;
+           text-shadow:0 1px 6px rgba(0,0,0,0.8); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); overflow:hidden;
+         font-family:-apple-system, "Helvetica Neue", Arial, sans-serif;
+         display:flex; flex-direction:column; }
+  button { font-family:inherit; cursor:pointer; }
+  .icon { vertical-align:middle; }
+  .secLabel { font-size:12px; letter-spacing:1.6px; color:var(--t3);
+              text-transform:uppercase; margin:0 0 8px; }
+  .surface { background:linear-gradient(180deg, #181209, #120D06);
+             border:1px solid rgba(255,255,255,0.055); border-radius:18px;
+             box-shadow:0 8px 28px rgba(0,0,0,0.5);
+             padding:16px 18px; display:flex; flex-direction:column;
+             min-height:0; min-width:0; }
+  .pHead { flex:0 0 auto; display:flex; align-items:center; }
+  .pHead h2 { font-size:21px; font-weight:700; margin:0; }
+  .hBtns { margin-left:auto; display:flex; gap:8px; }
+  .empty { color:var(--t3); font-size:15px; padding:14px 2px; line-height:1.5; }
+
+  /* ===== top bar ===== */
+  #topbar { flex:0 0 auto; display:flex; align-items:baseline; padding:14px 20px 2px; }
+  #greet { font-family:Georgia, "Times New Roman", serif; font-size:24px; }
+  body.mode-morning #greet::after { content:"Good morning"; }
+  body.mode-day #greet::after { content:"Good afternoon"; }
+  body.mode-cooking #greet::after { content:"Good evening"; }
+  body.mode-night #greet::after { content:"Good night"; }
+  #brandSub { color:var(--t3); font-size:14px; margin-left:12px; }
+  #topRight { margin-left:auto; }
+  #clockDate { color:var(--t2); font-size:15.5px; margin-left:13px; }
+
+  /* ===== dashboard grid ===== */
+  #dash { flex:1; display:flex; gap:14px; padding:10px 16px 0; min-height:0; }
+  #rail { flex:0 0 292px; order:2; display:flex; flex-direction:column; gap:14px; min-height:0; }
+
+  /* clock / up next (compact rail block, not a hero) */
+  #clockPanel { flex:0 0 auto; }
+  #clockTime { font-size:31px; font-weight:200; letter-spacing:0.5px; }
+  #topRight { margin-left:auto; display:flex; align-items:baseline; }
+  #upNextLab { font-size:12px; letter-spacing:1.6px; color:var(--t3);
+               text-transform:uppercase; margin:14px 0 6px; }
+  .nextWhen { color:var(--amber); font-size:15px; font-weight:650; }
+  .nextTitle { font-size:19px; font-weight:600; line-height:1.3; margin-top:3px;
+               display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  #calMsg { color:var(--t3); font-size:15.5px; }
+  #calMicBtn.rec { background:var(--red); }
+  #calMicBtn { width:36px; height:36px; border-radius:50%; background:var(--card2);
+               border:0; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+  #calAllDay { display:flex; flex-wrap:wrap; margin-top:11px; }
+  .allday { background:var(--salmon); color:var(--salmon-ink); border-radius:9px;
+            font-size:14px; font-weight:600; padding:5px 11px; margin:0 7px 7px 0; }
+
+  /* photo rail (the old weather slot) */
+  #weather { flex:1; position:relative; overflow:hidden; padding:0; }
+  /* weather band: everything reads left to right */
+  #wxPanel { flex:1; min-width:0; height:96px; display:flex; flex-direction:row;
+             align-items:center; background:var(--card2); margin-left:14px;
+             border:1px solid rgba(245,239,232,0.18); border-radius:14px;
+             padding:0 12px; position:relative; overflow:hidden; }
+  #wxUnit { position:static; flex:0 0 auto; background:var(--surface2); color:var(--text);
+            border:0; border-radius:999px; font-size:13px; font-weight:650; padding:5px 11px;
+            margin-left:12px; }
+  #wxUnit .off { color:var(--t3); font-weight:400; }
+  #wxNow { flex:none; width:118px; height:91px; position:relative; flex:0 0 auto; }
+  /* absolute layout, not flex: iOS 12 WebKit mislays this row (tall thin
+     text + SVG) and lets both children overflow the row box */
+  #wxTop { position:absolute; left:0; top:0; width:118px; height:50px; }
+  #wxIcon { position:absolute; left:0; top:2px; width:44px; height:44px; overflow:hidden; }
+  #wxIcon svg { width:44px; height:44px; display:block; }
+  #wxTemp { position:absolute; left:50px; top:0; font-size:38px; font-weight:200; line-height:48px; }
+  #wxStack { position:absolute; left:0; top:54px; width:118px; }
+  #wxCond { font-size:15px; font-weight:650; line-height:1.2; white-space:nowrap; }
+  #wxCity { color:var(--t2); font-size:12.5px; margin-top:3px; line-height:1.35; white-space:nowrap; }
+  #wxMeta { flex:none; width:140px; flex:0 0 auto; color:var(--t2); font-size:12.5px; line-height:1.45; margin-left:12px; }
+  .wxm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #wxUpdated { display:none; }
+  #wxHours { flex:1; min-width:0; overflow:hidden; display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; margin-left:12px; }
+  .wxh { background:var(--surface2); border-radius:11px; padding:6px 4px;
+         font-size:11px; color:var(--t2); min-width:0; overflow:hidden; text-align:center; }
+  .wxh div:first-child { white-space:nowrap; font-size:10.5px; }
+
+  /* climate (thermostat via HomeKit local): absolute layout, same reason */
+  #climate { position:relative; flex:0 0 auto; width:219px; height:96px;
+             background:var(--card2); border:1px solid rgba(245,239,232,0.18); border-radius:14px; }
+  #clUnit { position:absolute; left:62px; top:-2px; width:49px; background:var(--surface2);
+            color:var(--text); border:0; border-radius:999px; font-size:10.5px;
+            font-weight:650; padding:3px 0; text-align:center; }
+  #clUnit .off { color:var(--t3); font-weight:400; }
+  #clEyebrow { position:absolute; left:10px; top:8px; font-size:11px; letter-spacing:1.6px;
+               color:var(--t3); text-transform:uppercase; }
+  #clTemp { position:absolute; left:10px; top:23px; font-size:44px; font-weight:200; line-height:48px; }
+  #clMode { position:absolute; left:10px; bottom:8px; font-size:13px; color:var(--t2); white-space:nowrap; }
+  #clRight { position:absolute; left:100px; top:8px; width:111px; height:80px; }
+  #clSetLab { position:absolute; left:0; top:0; font-size:11px; letter-spacing:1.6px;
+              color:var(--t3); text-transform:uppercase; }
+  #clStepper { position:absolute; left:0; top:15px; height:36px; width:111px; }
+  .clBtn { position:absolute; top:0; width:34px; height:34px; border-radius:50%;
+           background:var(--surface2); color:var(--text); border:0; font-size:22px;
+           line-height:32px; padding:0; text-align:center; }
+  #clMinus { left:0; }
+  #clPlus { left:77px; }
+  #clSetVal { position:absolute; left:34px; top:0; width:43px; text-align:center;
+              font-size:20px; font-weight:600; line-height:36px; }
+  #clModes { position:absolute; left:0; bottom:0; height:24px; width:111px; }
+  .clChip { position:absolute; top:0; height:24px; border-radius:999px; border:0;
+            background:var(--surface2); color:var(--t2); font-size:10.5px; font-weight:600;
+            padding:0; text-align:center; line-height:24px; }
+  .clChip.on { background:var(--amber); color:var(--amber-ink); }
+  #clModeOff { left:0; width:32px; }
+  #clModeHeat { left:36px; width:36px; }
+  #clModeCool { left:76px; width:35px; }
+  .wxh svg { margin:2px 0 1px; width:18px; height:18px; }
+  .wxh .t { font-size:14px; color:var(--text); font-weight:650; }
+  .wxh .p { color:var(--rain); font-size:11.5px; margin-top:1px; }
+
+  /* lists */
+  #listsSection { flex:1.02; order:1; }
+  #undoBtn, #menuBtn { background:var(--card2); color:var(--t2); border:0; border-radius:999px;
+                       font-size:14px; font-weight:600; padding:7px 13px;
+                       display:inline-flex; align-items:center; }
+  #undoBtn svg, #menuBtn svg { }
+  #waBtn { background:#25D366; color:#fff; border:0; border-radius:999px;
+           font-size:14px; font-weight:700; padding:7px 14px;
+           display:inline-flex; align-items:center; }
+  #waBtn svg { margin-right:6px; display:block; }
+  #chips { flex:0 0 auto; display:flex; flex-wrap:nowrap; overflow-x:auto; gap:7px; padding:9px 0 3px; }
+  .lcard { flex:0 0 auto; background:var(--card2); border-radius:12px; padding:7px 11px; min-width:102px; }
+  .lcard.sel { background:#2A1E0F; }
+  .lname { font-size:14.5px; font-weight:600; display:flex; align-items:center; white-space:nowrap; }
+  .ldot { flex:0 0 auto; width:9px; height:9px; border-radius:50%; margin-right:8px; display:inline-block; }
+  .lcount { color:var(--t3); font-size:12px; margin-top:2px; }
+  #listSummary { flex:0 0 auto; color:var(--t3); font-size:13.5px; margin:7px 0 2px; }
+  #items { flex:1; overflow-y:auto; min-height:0; }
+  .item { display:flex; align-items:center; padding:11px 2px;
+          border-bottom:0.5px solid var(--line); font-size:16.5px; }
+  .item .circle { flex:0 0 auto; width:26px; height:26px; border-radius:50%;
+                  border:2px solid #6B5D4F; margin-right:13px;
+                  display:flex; align-items:center; justify-content:center; }
+  .item.done .circle { background:var(--amber); border-color:var(--amber); }
+  .item .txt { flex:1; min-width:0; }
+  .item.done .txt { color:var(--t3); text-decoration:line-through; }
+  .item .del { flex:0 0 auto; color:var(--t3); background:none; border:0; font-size:16px; padding:5px 8px; }
+  #micBar { flex:0 0 auto; display:flex; align-items:center; gap:14px; padding-top:12px; }
+  #statusWrap { flex:1; min-width:0; }
+  #status { font-size:15.5px; }
+  #heard { color:var(--t3); font-size:13.5px; white-space:nowrap; overflow:hidden;
+           text-overflow:ellipsis; margin-top:2px; }
+  #level, #rLevel { height:4px; background:#2A2015; border-radius:2px; margin-top:8px; display:none; }
+  #bar, #bar2 { height:100%; width:0; background:var(--amber); border-radius:2px; }
+  #micBtn { flex:0 0 auto; width:60px; height:60px; border-radius:50%; background:var(--amber);
+            border:0; display:flex; align-items:center; justify-content:center;
+            box-shadow:0 4px 18px rgba(245,165,36,0.25); position:relative; z-index:6; }
+  #micBtn.rec { background:var(--red); box-shadow:none; }
+  .stopSq { width:22px; height:22px; background:#fff; border-radius:5px; display:block; }
+
+  /* calendar (full-height column) */
+  #calSection { flex:1; order:3; }
+  #calList { flex:1; overflow-y:auto; min-height:0; padding-top:4px; }
+  .calDayLabel { font-size:12px; letter-spacing:1.6px; color:var(--t3);
+                 text-transform:uppercase; margin:15px 0 8px; }
+  .calDayLabel:first-child { margin-top:2px; }
+  .calRow { background:var(--salmon); color:var(--salmon-ink); border-radius:12px;
+            padding:10px 13px; margin-bottom:7px; }
+  .calRow .when { font-size:13px; font-weight:700; color:#6E3A29;
+                  letter-spacing:0.3px; margin-bottom:2px; }
+  .calRow .ttl { font-size:16px; font-weight:600; line-height:1.3;
+                 display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .calRow.past { background:#33241C; color:#A98A7C; }
+  .calRow.past .when { color:#8A6A5B; }
+
+  /* recipes band (input only) */
+  #recipesSection { flex:0 0 auto; height:136px; margin:14px 16px 16px; flex-direction:row; gap:14px; align-items:center; }
+  #recipesHead { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #clearIngBtn { background:var(--card2); color:var(--t2); border:0; border-radius:999px;
+                 font-size:13.5px; font-weight:600; padding:7px 13px; }
+  #ingChips { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:8px; padding:4px 0 2px; }
+  .ing { flex:0 0 auto; background:var(--card2); color:var(--text); border-radius:999px;
+         padding:8px 14px; font-size:15px; display:inline-flex; align-items:center; }
+  .ing.sel { background:rgba(62,217,126,0.16); color:#B9F4D2; }
+  .ing.sel::before { content:'\2713 '; font-weight:700; }
+  #panelHint { color:var(--t3); font-size:13px; margin-top:8px; }
+  #rMicBar { flex:0 0 372px; display:flex; flex-direction:column; gap:8px; }
+  #rMicBtn { background:var(--amber); color:var(--amber-ink); border:0; border-radius:13px;
+             font-size:16px; font-weight:650; padding:13px;
+             display:flex; align-items:center; justify-content:center; position:relative; z-index:6; }
+  #rMicBtn svg { margin-right:8px; }
+  #rMicBtn.rec { background:var(--red); color:#fff; }
+  #rStatusWrap { min-width:0; }
+  #rStatus { font-size:14.5px; color:var(--t2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #rHeard { color:var(--t3); font-size:13px; white-space:nowrap; overflow:hidden;
+            text-overflow:ellipsis; margin-top:2px; }
+  #findBtn { background:var(--amber); color:var(--amber-ink); border:0; border-radius:13px;
+             font-size:16px; font-weight:650; padding:12px; }
+
+  /* ===== full-screen screens (recipes app + recipe) ===== */
+  .screen { display:none; position:fixed; inset:0; z-index:35; background:#0B0704;
+            flex-direction:column; }
+  #recipeFull { z-index:40; }
+  .screenTop { flex:0 0 auto; background:#17110A; border-bottom:1px solid rgba(255,255,255,0.07); }
+  .screenTopInner { max-width:920px; margin:0 auto; padding:14px 26px;
+                    display:flex; align-items:center; }
+  .backBtn { background:var(--card2); color:var(--text); border:0; border-radius:999px;
+             font-size:15.5px; font-weight:600; padding:9px 16px 9px 11px;
+             display:inline-flex; align-items:center; }
+  .backBtn svg { margin-right:4px; }
+  .screenTitle { font-family:Georgia, "Times New Roman", serif; font-size:26px; margin-left:16px; }
+  .screenInner { width:100%; max-width:920px; margin:0 auto; padding:0 26px 24px;
+                 flex:1; display:flex; flex-direction:column; min-height:0; }
+
+  /* recipes app */
+  #raCuisines { flex:0 0 auto; display:flex; flex-wrap:nowrap; overflow-x:auto;
+                border-bottom:0.5px solid var(--line); margin-top:8px; }
+  #raCuisines .pill { flex:0 0 auto; background:transparent; border:0; color:var(--t3);
+                      font-size:16.5px; font-weight:500; padding:10px 13px 8px;
+                      border-bottom:3px solid transparent; margin-right:2px; }
+  #raCuisines .pill.sel { color:var(--text); border-bottom-color:var(--amber); font-weight:650; }
+  #raMain { flex:1; display:flex; min-height:0; margin-top:18px; gap:22px; }
+  #raLeft { flex:0 0 292px; background:var(--surface); border:1px solid rgba(255,255,255,0.055);
+            border-radius:16px; padding:16px; display:flex; flex-direction:column; }
+  #raIngs { display:flex; flex-wrap:wrap; align-content:flex-start; overflow-y:auto; min-height:0; }
+  #raIngs .ing { margin:0 7px 8px 0; }
+  #raHint { color:var(--t3); font-size:13px; line-height:1.45; margin-top:10px; }
+  #raClear { margin-top:14px; background:var(--card2); color:var(--t2); border:0; border-radius:11px;
+             font-size:14.5px; font-weight:600; padding:11px; }
+  #raFind { margin-top:9px; background:var(--amber); color:var(--amber-ink); border:0; border-radius:11px;
+            font-size:16px; font-weight:650; padding:13px; }
+  #raRight { flex:1; display:flex; flex-direction:column; min-width:0;
+             background:var(--surface); border:1px solid rgba(255,255,255,0.055);
+             border-radius:16px; padding:16px 18px; }
+  #raStatus { flex:0 0 auto; color:var(--t2); font-size:15.5px; }
+  #raList { flex:1; overflow-y:auto; min-height:0; margin-top:6px; }
+  #raMore { flex:0 0 auto; margin-top:12px; background:var(--card2); color:var(--text); border:0;
+            border-radius:11px; font-size:15.5px; font-weight:600; padding:12px; }
+  .rcard { padding:15px 4px; border-bottom:0.5px solid var(--line); }
+  .rrow { display:flex; align-items:center; }
+  .rbody { flex:1; min-width:0; }
+  .rname { font-size:19px; font-weight:600; }
+  .rmeta { display:flex; align-items:center; gap:14px; margin-top:5px;
+           color:var(--t2); font-size:14.5px; }
+  .mi { display:inline-flex; align-items:center; gap:5px; }
+  .badge { color:var(--amber); font-weight:650; }
+  .badge.miss { color:var(--t2); }
+  .rchev { flex:0 0 auto; margin-left:10px; display:flex; }
+
+  /* recipe detail */
+  #rfScroll { flex:1; overflow-y:auto; min-height:0; }
+  #rfTitle { font-family:Georgia, "Times New Roman", serif; font-size:37px;
+             line-height:1.12; margin-top:20px; }
+  #rfMeta { display:flex; gap:42px; margin-top:16px; padding:12px 0;
+            border-top:0.5px solid var(--line); border-bottom:0.5px solid var(--line); }
+  #rfMeta .stat .lab { font-size:11px; letter-spacing:1.4px; color:var(--t3);
+                       text-transform:uppercase; white-space:nowrap; }
+  #rfMeta .stat .val { font-size:18px; font-weight:600; margin-top:3px; white-space:nowrap; }
+  #rfMeta .stat .val.ready { color:var(--amber); }
+  #rfBody { font-size:16px; color:var(--t2); line-height:1.55; padding-bottom:10px; }
+  #rfBody .secLabel { margin:22px 0 6px; }
+  .ingRow { display:flex; align-items:center; padding:9px 0; border-bottom:0.5px solid var(--line); }
+  .ingRow .qty { flex:0 0 158px; font-weight:600; color:var(--text); font-size:15.5px; }
+  .ingRow .iname { flex:1; color:var(--text); font-size:15.5px; }
+  .ingRow .haveIc { flex:0 0 auto; display:flex; }
+  .ingRow .addBtn { flex:0 0 auto; width:34px; height:34px; border-radius:50%;
+                    background:transparent; border:1.5px solid var(--amber);
+                    display:flex; align-items:center; justify-content:center; }
+  .ingRow .addBtn.added { border-color:rgba(62,217,126,0.5); background:rgba(62,217,126,0.13); }
+  .stepRow { display:flex; padding:11px 0; border-bottom:0.5px solid var(--line); }
+  .stepNum { flex:0 0 31px; width:31px; height:31px; border-radius:50%; margin-right:14px;
+             border:1.5px solid var(--amber); color:var(--amber); font-size:15px; font-weight:700;
+             display:flex; align-items:center; justify-content:center; }
+  .stepTxt { flex:1; font-size:16.5px; color:var(--text); line-height:1.5; padding-top:3px; }
+  #rfCooked { flex:0 0 auto; margin-top:12px; background:var(--text); color:#171009; border:0;
+              border-radius:13px; font-size:16.5px; font-weight:650; padding:14px; width:100%; }
+  .rfLoading { color:var(--t3); font-size:17px; padding:26px 0; }
+
+  /* dialogs */
+  #confirmCard, #menuCard, #waCard { display:none; position:fixed; inset:0; z-index:50;
+                            background:rgba(0,0,0,0.66); align-items:center; justify-content:center; }
+  .cardInner { background:#1D1610; border:1px solid rgba(255,255,255,0.08); border-radius:18px;
+               padding:22px; width:400px; box-shadow:0 18px 50px rgba(0,0,0,0.6); }
+  #confirmText, #menuTitle { font-size:17px; line-height:1.45; margin-bottom:8px; }
+  #waTitle { font-size:17px; line-height:1.45; margin-bottom:8px; }
+  #waSend { background:var(--amber); color:var(--amber-ink); }
+  .waRow { display:flex; align-items:center; padding:11px 2px;
+           border-bottom:0.5px solid var(--line); font-size:16.5px; }
+  .waRow .circle { flex:0 0 auto; width:26px; height:26px; border-radius:50%;
+                   border:2px solid #6B5D4F; margin-right:13px;
+                   display:flex; align-items:center; justify-content:center; }
+  .waRow.sel .circle { background:var(--amber); border-color:var(--amber);
+                       color:var(--amber-ink); font-size:14px; }
+  .waRow .txt { flex:1; min-width:0; }
+  .waRow .cnt { color:var(--t3); font-size:14px; }
+  .cbtn, .mbtn { display:block; width:100%; padding:13px; border-radius:12px; border:0;
+                 font-size:16px; font-weight:600; margin-top:9px;
+                 background:var(--card2); color:var(--text); }
+  #confirmYes { background:var(--amber); color:var(--amber-ink); }
+  #confirmYes.danger { background:var(--red); color:#fff; }
+  .mbtn.danger { color:#FF7A6B; }
+
+  /* night */
+  #nightDim { display:none; position:fixed; inset:0; background:rgba(24,10,0,0.5);
+              z-index:5; pointer-events:none; }
+  body.mode-night #nightDim { display:block; }
+
+  /* flex columns must never shrink fixed rows: the panel scrolls instead */
+  #wxTop, #wxCond, #wxCity, #wxMeta,
+  #clockTime, #clockDate, #upNextLab, #calNext, #calAllDay { flex:0 0 auto; }
+
+  #upNextLab, #calNext { display:none; }
+
+  /* ===== responsive: smaller landscape (e.g. Meta Portal) =====
+     Default layout above is unchanged at >=1024px wide. Below that,
+     shrink the photo rail, type, and the bottom band so the three
+     columns still fit without overlap. */
+  @media (max-width:1023px) and (orientation:landscape) {
+    #topbar { padding:10px 14px 0; }
+    #greet { font-size:20px; }
+    #clockTime { font-size:25px; }
+    #clockDate { font-size:13.5px; margin-left:9px; }
+    #dash { gap:10px; padding:8px 12px 0; }
+    #rail { flex:0 0 216px; gap:10px; }
+    .surface { padding:12px 14px; border-radius:15px; }
+    .pHead h2 { font-size:18px; }
+    .item { font-size:15px; padding:9px 2px; }
+    .lcard { min-width:88px; padding:6px 9px; }
+    .lname { font-size:13.5px; }
+    #micBtn { width:52px; height:52px; }
+    #status { font-size:14px; }
+    .calRow { padding:8px 11px; }
+    .calRow .ttl { font-size:14.5px; }
+    .calRow .when { font-size:12px; }
+    #recipesSection { height:118px; margin:10px 12px 12px; gap:10px; }
+    #climate, #wxPanel { height:88px; }
+    #wxPanel { margin-left:10px; padding:0 10px; }
+    #wxMeta { width:118px; margin-left:8px; font-size:11.5px; }
+    #wxHours { margin-left:8px; gap:4px; }
+    #clTemp { font-size:38px; }
+  }
+  @media (max-width:860px) and (orientation:landscape) {
+    #rail { flex:0 0 168px; }
+    #greet { font-size:18px; }
+    #clockDate { display:none; }
+    .pHead h2 { font-size:16px; }
+    .item { font-size:14px; padding:8px 2px; }
+    #undoBtn, #menuBtn, #waBtn { font-size:12.5px; padding:6px 10px; }
+    .lcard { min-width:76px; }
+    .calRow .ttl { font-size:13.5px; }
+    #recipesSection { height:108px; }
+    #climate, #wxPanel { height:82px; }
+    #climate { width:200px; }
+    #clRight { left:92px; width:102px; }
+    #clStepper { width:102px; }
+    #clPlus { left:68px; }
+    #clSetVal { width:38px; }
+    #wxMeta { display:none; }
+    #wxNow, #wxTop, #wxStack { width:104px; }
+    #wxTemp { font-size:32px; left:46px; }
+    #wxIcon, #wxIcon svg { width:38px; height:38px; }
+    .wxh { font-size:10px; padding:5px 2px; }
+    .wxh .t { font-size:12.5px; }
+  }
+
+  /* ===== responsive: portrait / narrow (stacked, page scrolls) ===== */
+  @media (orientation:portrait), (max-width:700px) {
+    html, body { height:auto; min-height:100%; }
+    body { overflow-y:auto; overflow-x:hidden; }
+    #topbar { padding:12px 16px 0; flex-wrap:wrap; }
+    #greet { font-size:21px; }
+    #clockTime { font-size:25px; }
+    #clockDate { font-size:13.5px; margin-left:9px; }
+    #dash { flex-direction:column; flex:0 0 auto; gap:12px;
+            padding:10px 12px 0; min-height:0; }
+    #listsSection, #calSection { flex:0 0 auto; width:100%; }
+    #rail { flex:0 0 auto; width:100%; height:320px; order:2; }
+    #weather { height:100%; }
+    #items { max-height:42vh; }
+    #calList { max-height:52vh; }
+    .surface { padding:14px 16px; }
+    .item { font-size:15.5px; padding:10px 2px; }
+    #recipesSection { flex:0 0 auto; height:auto; flex-wrap:wrap;
+                      margin:12px; gap:12px; }
+    #climate { width:219px; height:96px; }
+    #wxPanel { flex:1 1 300px; height:96px; margin-left:0; min-width:0; }
+    #wxMeta { width:124px; }
+    /* full-screen recipes view stacks too */
+    #raMain { flex-direction:column; overflow-y:auto; }
+    #raLeft { flex:0 0 auto; width:100%; }
+    #raRight { flex:0 0 auto; min-height:320px; }
+    .screenInner, .screenTopInner { padding-left:16px; padding-right:16px; }
+    #rfTitle { font-size:29px; }
+    .cardInner { width:92vw; max-width:400px; }
+  }
+  @media (max-width:520px) {
+    #wxMeta { display:none; }
+    #rail { height:260px; }
+    #climate { margin:0 auto; }
+    #wxPanel { flex:1 1 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="nightDim"></div>
+<div id="calNext" style="display:none;"></div>
+
+<header id="topbar">
+  <span id="greet"></span>
+  <div id="topRight"><span id="clockTime"></span><span id="clockDate"></span></div>
+</header>
+
+<div id="dash">
+  <div id="rail">
+    <section class="surface" id="weather">
+      <div id="pfCover">
+        <img id="pfA" alt=""><img id="pfB" alt="">
+        <div id="pfEmpty"><div class="t">Photo frame</div>
+          <div class="s">Send photos in chat and they will show up here.</div></div>
+        <div id="pfCap"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="surface" id="listsSection">
+    <div id="listsHead">
+      <div class="pHead"><h2>Lists</h2><div class="hBtns"><button id="undoBtn"></button><button id="waBtn"></button><button id="menuBtn"></button></div></div>
+      <div id="chips"></div>
+      <div id="listSummary"></div>
+    </div>
+    <div id="items"></div>
+    <div id="micBar">
+      <div id="statusWrap">
+        <div id="status">Tap the mic and speak.</div>
+        <div id="heard"></div>
+        <div id="level"><div id="bar"></div></div>
+      </div>
+      <button id="micBtn">&#127908;</button>
+    </div>
+  </section>
+
+  <section class="surface" id="calSection">
+    <div class="pHead"><h2>Calendar</h2><div class="hBtns"><button id="calMicBtn"></button></div></div>
+    <div id="calAllDay"></div>
+    <div id="calList"></div>
+  </section>
+</div>
+
+<section class="surface" id="recipesSection">
+  <div id="climate">
+    <div id="clEyebrow">Indoor</div>
+    <div id="clTemp">--&deg;</div>
+    <div id="clMode">Thermostat</div>
+    <div id="clRight">
+      <div id="clSetLab">Set to</div>
+      <button id="clUnit"></button>
+      <div id="clStepper">
+        <button class="clBtn" id="clMinus">&minus;</button>
+        <div id="clSetVal">--&deg;</div>
+        <button class="clBtn" id="clPlus">+</button>
+      </div>
+      <div id="clModes">
+        <button class="clChip" id="clModeOff">Off</button>
+        <button class="clChip" id="clModeHeat">Heat</button>
+        <button class="clChip" id="clModeCool">Cool</button>
+      </div>
+    </div>
+  </div>
+  <div id="recipesUI" style="display:none">
+  <div id="recipesHead">
+    <div class="pHead"><h2>Recipes</h2><div class="hBtns"><button id="clearIngBtn">Clear all ingredients</button></div></div>
+    <div class="secLabel" style="margin-top:12px;">Ingredients on hand</div>
+    <div id="ingChips"></div>
+    <div id="panelHint">Add what you have, then Find recipes opens the full view.</div>
+  </div>
+  <div id="rMicBar">
+    <button id="rMicBtn">&#127908; Ingredients / ideas</button>
+    <div id="rStatusWrap">
+      <div id="rStatus">Say what you have, or ask for ideas.</div>
+      <div id="rHeard"></div>
+      <div id="rLevel"><div id="bar2"></div></div>
+    </div>
+    <button id="findBtn">Find recipes</button>
+  </div>
+  </div>
+  <div id="wxPanel">
+    <div id="wxNow">
+      <div id="wxTop"><div id="wxIcon"></div><div id="wxTemp"></div></div>
+      <div id="wxStack"><div id="wxCond"></div><div id="wxCity"></div></div>
+    </div>
+    <button id="wxUnit"></button>
+    <div id="wxMeta"></div>
+    <div id="wxHours"></div>
+    <div id="wxUpdated"></div>
+  </div>
+</section>
+
+<div class="screen" id="recipesApp">
+  <div class="screenTop"><div class="screenTopInner">
+    <button class="backBtn" id="raBack"></button><div class="screenTitle">Recipes</div>
+  </div></div>
+  <div class="screenInner">
+    <div id="raCuisines"></div>
+    <div id="raMain">
+      <div id="raLeft">
+        <div class="secLabel">Ingredients on hand</div>
+        <div id="raIngs"></div>
+        <div id="raHint">Tap an ingredient to mark it must-use. Add more by voice on the dashboard.</div>
+        <button id="raClear">Clear all ingredients</button>
+        <button id="raFind">Find recipes</button>
+      </div>
+      <div id="raRight">
+        <div id="raStatus">Recipes you can make will appear here.</div>
+        <div id="raList"></div>
+        <button id="raMore">More ideas</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="recipeFull">
+  <div class="screenTop"><div class="screenTopInner">
+    <button class="backBtn" id="rfBack"></button><div class="screenTitle">Recipe</div>
+  </div></div>
+  <div class="screenInner">
+    <div id="rfScroll">
+      <div id="rfTitle"></div>
+      <div id="rfMeta"></div>
+      <div id="rfBody"></div>
+    </div>
+    <button id="rfCooked">Cooked it</button>
+  </div>
+</div>
+
+<div id="confirmCard">
+  <div class="cardInner">
+    <div id="confirmText"></div>
+    <button class="cbtn" id="confirmYes">Confirm</button>
+    <button class="cbtn" id="confirmNo">Cancel</button>
+  </div>
+</div>
+<div id="menuCard">
+  <div class="cardInner">
+    <div id="menuTitle"></div>
+    <button class="mbtn danger" id="menuClear">Clear this list</button>
+    <button class="mbtn danger" id="menuDelete">Delete this list</button>
+    <button class="mbtn" id="menuReload">Reload app</button>
+    <button class="mbtn" id="menuClose">Close</button>
+  </div>
+</div>
+<div id="waCard">
+  <div class="cardInner">
+    <div id="waTitle">Send lists to WhatsApp</div>
+    <div id="waList"></div>
+    <button class="cbtn" id="waSend">Send to my WhatsApp</button>
+    <button class="cbtn" id="waClose">Cancel</button>
+  </div>
+</div>
+<script>
+/* ================= demo / showcase mode (?demo=1) =================
+   Clean sample data for screenshots: stock photos, generic calendar
+   and lists, nothing personal. Live dashboard is untouched. */
+if (/[?&]demo=1/.test(location.search)) {
+  (function () {
+    function iso(dayOffset, h, m) {
+      var d = new Date();
+      d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + dayOffset, h, m, 0);
+      function p(n) { return (n < 10 ? '0' : '') + n; }
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+             'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':00';
+    }
+    function ev(day, sh, sm, eh, em, title, allDay) {
+      return { start: iso(day, sh, sm), end: iso(day, eh, em),
+               title: title, all_day: !!allDay };
+    }
+    var demoData = {
+      '/api/calendar': { ok: true, configured: true, events: [
+        ev(0, 19, 0, 21, 0, 'Dinner with friends'),
+        ev(1, 10, 0, 11, 0, 'Farmers market')
+      ]},
+      '/api/state': { lists: [
+        { id: 1, name: 'Groceries', items: [
+          { id: 1, text: 'Sourdough loaf', done: false },
+          { id: 2, text: 'Heirloom tomatoes', done: false },
+          { id: 3, text: 'Fresh basil', done: false },
+          { id: 4, text: 'Olive oil', done: false },
+          { id: 5, text: 'Eggs', done: true },
+          { id: 6, text: 'Greek yogurt', done: false },
+          { id: 7, text: 'Lemons', done: false }
+        ]},
+        { id: 2, name: 'Home', items: [
+          { id: 8, text: 'Water the plants', done: false },
+          { id: 9, text: 'Replace water filter', done: false }
+        ]},
+        { id: 3, name: 'Weekend', items: [
+          { id: 10, text: 'Trail snacks', done: false },
+          { id: 11, text: 'Picnic blanket', done: true }
+        ]}
+      ]},
+      '/api/photos': { ok: true, photos: [
+        { url: 'https://picsum.photos/seed/kitchen-demo-3/700/1000', caption: '' },
+        { url: 'https://picsum.photos/seed/kitchen-demo-7/700/1000', caption: '' },
+        { url: 'https://picsum.photos/seed/kitchen-demo-12/700/1000', caption: '' },
+        { url: 'https://picsum.photos/seed/kitchen-demo-21/700/1000', caption: '' },
+        { url: 'https://picsum.photos/seed/kitchen-demo-33/700/1000', caption: '' }
+      ]},
+      '/api/weather': { ok: true, city: 'New York', updated: 'just now',
+        stale: false,
+        current: { temp: 68, feels: 68, condition: 'Sunny', kind: 'sun',
+                   humidity: 42, wind_mph: 6, wind_dir: 'NW' },
+        today: { hi: 72, lo: 54 },
+        hourly: [
+          { label: '10 AM', kind: 'sun', temp: 66, precip: 0 },
+          { label: '11 AM', kind: 'sun', temp: 68, precip: 0 },
+          { label: '12 PM', kind: 'sun', temp: 70, precip: 0 },
+          { label: '1 PM', kind: 'partly-day', temp: 71, precip: 0 },
+          { label: '2 PM', kind: 'partly-day', temp: 72, precip: 10 },
+          { label: '3 PM', kind: 'sun', temp: 71, precip: 0 }
+        ]},
+      '/api/thermostat': { ok: true, current_f: 72, target_f: 72,
+        mode: 'heat', active: 'off', stale: false },
+      '/api/ingredients': { ok: true, ingredients: [
+        'tomatoes', 'basil', 'garlic', 'pasta', 'parmesan'] },
+      '/api/whatsapp/outbox': { ok: true, items: [] }
+    };
+    var realFetch = window.fetch;
+    window.fetch = function (url, opts) {
+      var path = String(url).split('?')[0];
+      if (demoData.hasOwnProperty(path)) {
+        var data = demoData[path];
+        return Promise.resolve({
+          ok: true,
+          json: function () { return Promise.resolve(data); }
+        });
+      }
+      if (path.indexOf('/api/') === 0) {
+        return Promise.resolve({
+          ok: true,
+          json: function () { return Promise.resolve({ ok: true }); }
+        });
+      }
+      return realFetch.apply(window, arguments);
+    };
+  })();
+}
+
+
+/* ================= clock ================= */
+var previewMode = null;
+function currentMode() {
+  if (previewMode) return previewMode;
+  var h = new Date().getHours();
+  if (h >= 5 && h < 11) return 'morning';
+  if (h >= 16 && h < 21) return 'cooking';
+  if (h >= 21 || h < 5) return 'night';
+  return 'day';
+}
+function applyMode() { document.body.className = 'mode-' + currentMode(); }
+document.getElementById('clockTime').onclick = function () {
+  var order = [null, 'morning', 'cooking', 'night', 'day'];
+  var idx = order.indexOf(previewMode);
+  previewMode = order[(idx + 1) % order.length];
+  applyMode();
+  calMsgEl.textContent = previewMode ?
+    'Previewing the ' + previewMode + ' layout. Tap the time again to cycle, back to auto at the end.' :
+    'Layout back to automatic (by time of day).';
+};
+
+function tickClock() {
+  var now = new Date();
+  var h = now.getHours() % 12; if (h === 0) h = 12;
+  var m = now.getMinutes(); if (m < 10) m = '0' + m;
+  var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('clockTime').textContent = h + ':' + m;
+  document.getElementById('clockDate').textContent =
+    days[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate();
+}
+tickClock();
+applyMode();
+setInterval(function () { tickClock(); applyMode(); }, 10000);
+
+/* ================= calendar ================= */
+function parseLocal(iso) {
+  // iOS 12 Safari parses "2026-11-23T14:45:00" as UTC, shifting every event
+  // by the timezone offset. Parse the components and build a LOCAL date.
+  var p = iso.split(/[-T:]/);
+  return new Date(+p[0], +p[1] - 1, +p[2], +(p[3] || 0), +(p[4] || 0), +(p[5] || 0));
+}
+function fmtTime(d) {
+  var h = d.getHours() % 12; if (h === 0) h = 12;
+  var m = d.getMinutes(); if (m < 10) m = '0' + m;
+  var ap = d.getHours() >= 12 ? 'PM' : 'AM';
+  return h + ':' + m + ' ' + ap;
+}
+function sameDay(a, b) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() &&
+         a.getDate() === b.getDate();
+}
+function loadCalendar() {
+  fetch('/api/calendar').then(function (r) { return r.json(); }).then(function (cal) {
+    var nextEl = document.getElementById('calNext');
+    var listEl = document.getElementById('calList');
+    var allDayEl = document.getElementById('calAllDay');
+    if (!cal.configured) {
+      nextEl.innerHTML = '<div id="calMsg">Calendar not connected yet.</div>';
+      listEl.innerHTML = '';
+      allDayEl.innerHTML = '';
+      return;
+    }
+    if (!cal.ok) {
+      nextEl.innerHTML = '<div id="calMsg">Calendar could not be loaded.</div>';
+      return;
+    }
+    var now = new Date();
+    var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    var todayEv = [], tomorrowEv = [];
+    cal.events.forEach(function (ev) {
+      var s = parseLocal(ev.start);
+      if (sameDay(s, now)) todayEv.push(ev);
+      else if (sameDay(s, tomorrow)) tomorrowEv.push(ev);
+    });
+    var allDay = todayEv.filter(function (e) { return e.all_day; });
+    allDayEl.innerHTML = allDay.map(function (e) {
+      return '<span class="allday">All day · ' + e.title + '</span>';
+    }).join('');
+    var timed = todayEv.filter(function (e) { return !e.all_day; });
+    var upcoming = timed.filter(function (e) { return parseLocal(e.end) > now; });
+    if (upcoming.length) {
+      var n = upcoming[0];
+      nextEl.innerHTML = '<div class="nextWhen">' + fmtTime(parseLocal(n.start)) + ' - ' + fmtTime(parseLocal(n.end)) +
+        '</div><div class="nextTitle">' + n.title + '</div>';
+    } else {
+      nextEl.innerHTML = '<div id="calMsg">Nothing else today.</div>';
+    }
+    var rows = '';
+    timed.forEach(function (e) {
+      var past = parseLocal(e.end) <= now;
+      rows += '<div class="calRow' + (past ? ' past' : '') + '"><div class="when">' +
+        fmtTime(parseLocal(e.start)) + '</div><div class="ttl">' + e.title + '</div></div>';
+    });
+    // Future days, grouped by date, scrollable (server sends 30 days out)
+    var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var groups = {}, order = [];
+    cal.events.forEach(function (ev) {
+      var s = parseLocal(ev.start);
+      if (sameDay(s, now) || s < new Date(now.getFullYear(), now.getMonth(), now.getDate())) return;
+      var key = s.getFullYear() + '-' + s.getMonth() + '-' + s.getDate();
+      if (!groups[key]) {
+        var label = sameDay(s, tomorrow) ? 'Tomorrow' :
+          days[s.getDay()] + ', ' + months[s.getMonth()] + ' ' + s.getDate();
+        groups[key] = { label: label, events: [] };
+        order.push(key);
+      }
+      groups[key].events.push(ev);
+    });
+    order.forEach(function (key) {
+      rows += '<div class="calDayLabel">' + groups[key].label + '</div>';
+      groups[key].events.forEach(function (e) {
+        rows += '<div class="calRow"><div class="when">' +
+          (e.all_day ? 'All day' : fmtTime(parseLocal(e.start))) + '</div><div class="ttl">' + e.title + '</div></div>';
+      });
+    });
+    listEl.innerHTML = rows;
+  }).catch(function () {});
+}
+loadCalendar();
+setInterval(loadCalendar, 300000);
+
+/* ================= weather ================= */
+function iconSVG(kind, size) {
+  var sun = '<circle cx="24" cy="24" r="9" fill="#ffd60a"/>' +
+    '<g class="rays" stroke="#ffd60a" stroke-width="3" stroke-linecap="round">' +
+    '<line x1="24" y1="4" x2="24" y2="10"/><line x1="24" y1="38" x2="24" y2="44"/>' +
+    '<line x1="4" y1="24" x2="10" y2="24"/><line x1="38" y1="24" x2="44" y2="24"/>' +
+    '<line x1="10" y1="10" x2="14" y2="14"/><line x1="34" y1="34" x2="38" y2="38"/>' +
+    '<line x1="38" y1="10" x2="34" y2="14"/><line x1="14" y1="34" x2="10" y2="38"/></g>';
+  var moon = '<path d="M32 30 A13 13 0 1 1 18 12 A10.5 10.5 0 0 0 32 30 Z" fill="#e5e5ea"/>';
+  var cloud = '<g class="drift"><ellipse cx="24" cy="29" rx="14" ry="8" fill="#c7c7cc"/>' +
+    '<ellipse cx="18" cy="24" rx="9" ry="7" fill="#e5e5ea"/></g>';
+  var rain = cloud +
+    '<g stroke="#0a84ff" stroke-width="3" stroke-linecap="round">' +
+    '<line class="drop" x1="16" y1="39" x2="14" y2="45"/>' +
+    '<line class="drop drop2" x1="24" y1="39" x2="22" y2="45"/>' +
+    '<line class="drop drop3" x1="32" y1="39" x2="30" y2="45"/></g>';
+  var bolt = '<path class="bolt" d="M25 34 L17 46 L24 46 L21 56 L31 42 L24 42 L28 34 Z" fill="#ffd60a"/>';
+  var inner = '';
+  if (kind === 'sun') inner = sun;
+  else if (kind === 'moon') inner = moon;
+  else if (kind === 'partly-day') inner = '<g transform="translate(-6,-8) scale(0.72)">' + sun + '</g>' +
+    '<g transform="translate(8,10) scale(0.8)">' + cloud + '</g>';
+  else if (kind === 'partly-night') inner = '<g transform="translate(-6,-8) scale(0.72)">' + moon + '</g>' +
+    '<g transform="translate(8,10) scale(0.8)">' + cloud + '</g>';
+  else if (kind === 'rain') inner = rain;
+  else if (kind === 'thunder') inner = cloud + bolt;
+  else if (kind === 'snow') inner = cloud +
+    '<g fill="#fff"><circle class="drop" cx="16" cy="42" r="2.4"/><circle class="drop drop2" cx="24" cy="42" r="2.4"/><circle class="drop drop3" cx="32" cy="42" r="2.4"/></g>';
+  else if (kind === 'fog') inner = cloud +
+    '<g stroke="#8e8e93" stroke-width="3" stroke-linecap="round"><line x1="12" y1="42" x2="36" y2="42"/><line x1="15" y1="47" x2="33" y2="47"/></g>';
+  else inner = cloud;
+  return '<svg class="wx-anim" width="' + size + '" height="' + size + '" viewBox="0 0 48 48">' + inner + '</svg>';
+}
+
+var wxUnit = 'F';
+try { wxUnit = /[?&]demo=1/.test(location.search) ? 'C' : (localStorage.getItem('wxUnit') || 'F'); } catch (e) {}
+var thermoUnit = 'F';
+try { thermoUnit = /[?&]demo=1/.test(location.search) ? 'F' : (localStorage.getItem('kcThermoUnit') || 'F'); } catch (e) {}
+var lastWeather = null;
+
+function cvt(f) {  // server always sends Fahrenheit
+  if (f == null) return '--';
+  return wxUnit === 'F' ? f : Math.round((f - 32) * 5 / 9);
+}
+function windTxt(mph, dir) {
+  if (mph == null) return null;
+  if (wxUnit === 'F') return 'Wind ' + mph + ' mph' + (dir ? ' ' + dir : '');
+  return 'Wind ' + Math.round(mph * 1.609) + ' km/h' + (dir ? ' ' + dir : '');
+}
+function renderUnitBtn() {
+  document.getElementById('wxUnit').innerHTML =
+    wxUnit === 'F' ? '&deg;F <span class="off">| &deg;C</span>'
+                   : '<span class="off">&deg;F |</span> &deg;C';
+}
+document.getElementById('wxUnit').onclick = function () {
+  wxUnit = wxUnit === 'F' ? 'C' : 'F';
+  try { localStorage.setItem('wxUnit', wxUnit); } catch (e) {}
+  renderUnitBtn();
+  if (lastWeather) renderWeather(lastWeather);
+};
+renderUnitBtn();
+
+function renderWeather(w) {
+  var c = w.current;
+  document.getElementById('wxIcon').innerHTML = iconSVG(c.kind, 64);
+  document.getElementById('wxTemp').innerHTML = cvt(c.temp) + '&deg;';
+  document.getElementById('wxCond').textContent = c.condition || '';
+  document.getElementById('wxCity').textContent = w.city || '';
+  var meta = [];
+  if (c.feels != null && c.feels !== c.temp) meta.push('Feels ' + cvt(c.feels) + '&deg;');
+  if (w.today.hi != null || w.today.lo != null) {
+    var hl = '';
+    if (w.today.hi != null) hl += 'H ' + cvt(w.today.hi) + '&deg;';
+    if (w.today.lo != null) hl += (hl ? ' &nbsp;·&nbsp; ' : '') + 'L ' + cvt(w.today.lo) + '&deg;';
+    meta.push(hl);
+  }
+  if (c.humidity != null) meta.push('Humidity ' + c.humidity + '%');
+  var wt = windTxt(c.wind_mph, c.wind_dir);
+  if (wt) meta.push(wt);
+  meta.push('<span style="color:var(--t3);">Updated ' + w.updated +
+    (w.stale ? ' (last known)' : '') + '</span>');
+  document.getElementById('wxMeta').innerHTML = meta.map(function (m) {
+    return '<div class="wxm">' + m + '</div>';
+  }).join('');
+  var hh = '';
+  w.hourly.slice(0, 6).forEach(function (h) {
+    hh += '<div class="wxh"><div>' + h.label + '</div>' + iconSVG(h.kind, 26) +
+      '<div class="t">' + cvt(h.temp) + '&deg;</div><div class="p">' +
+      h.precip + '%' + '</div></div>';
+  });
+  document.getElementById('wxHours').innerHTML = hh;
+  document.getElementById('wxUpdated').textContent = '';
+}
+
+function loadWeather() {
+  fetch('/api/weather').then(function (r) { return r.json(); }).then(function (w) {
+    if (!w.ok) {
+      document.getElementById('wxCond').textContent = 'Weather unavailable';
+      return;
+    }
+    lastWeather = w;
+    renderWeather(w);
+  }).catch(function () {
+    document.getElementById('wxCond').textContent = 'Weather unavailable';
+  });
+}
+loadWeather();
+setInterval(loadWeather, 600000);
+
+/* ================= thermostat ================= */
+var lastThermo = null;
+function tcvt(f) {  // thermostat has its own unit toggle, separate from weather
+  if (f == null) return '--';
+  return thermoUnit === 'F' ? f : Math.round((f - 32) * 5 / 9);
+}
+function renderThermoUnitBtn() {
+  document.getElementById('clUnit').innerHTML =
+    thermoUnit === 'F' ? '&deg;F <span class="off">| &deg;C</span>'
+                       : '<span class="off">&deg;F |</span> &deg;C';
+}
+document.getElementById('clUnit').onclick = function () {
+  thermoUnit = thermoUnit === 'F' ? 'C' : 'F';
+  try { localStorage.setItem('kcThermoUnit', thermoUnit); } catch (e) {}
+  renderThermoUnitBtn();
+  if (lastThermo) renderThermo(lastThermo);
+};
+renderThermoUnitBtn();
+var CL_MODE_IDS = { off: 'clModeOff', heat: 'clModeHeat', cool: 'clModeCool' };
+var CL_MODE_LABEL = { off: 'Off', heat: 'Heat', cool: 'Cool' };
+function renderThermo(t) {
+  if (!t || !t.ok) {
+    if (!lastThermo) {
+      document.getElementById('clMode').textContent = 'Thermostat unavailable';
+    }
+    return;
+  }
+  lastThermo = t;
+  document.getElementById('clTemp').innerHTML = tcvt(t.current_f) + '&deg;';
+  document.getElementById('clSetVal').innerHTML = tcvt(t.target_f) + '&deg;';
+  var label = CL_MODE_LABEL[t.mode] || t.mode;
+  if (t.active === 'heat') label += ' · Heating';
+  if (t.active === 'cool') label += ' · Cooling';
+  if (t.stale) label += ' · last known';
+  document.getElementById('clMode').textContent = label;
+  for (var m in CL_MODE_IDS) {
+    document.getElementById(CL_MODE_IDS[m]).className =
+      'clChip' + (m === t.mode ? ' on' : '');
+  }
+  // In Off mode the thermostat ignores setpoint writes; dim the stepper
+  // so it does not look tappable.
+  document.getElementById('clStepper').style.opacity = t.mode === 'off' ? '0.4' : '1';
+}
+function loadThermostat() {
+  fetch('/api/thermostat').then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (thermoSendTimer) return;  // a stepper change is in flight
+      renderThermo(res);
+    }).catch(function () {});
+}
+var thermoSendTimer = null;
+function stepThermo(dir) {
+  if (!lastThermo) return;
+  if (lastThermo.mode === 'off') {
+    setStatus('The thermostat is off. Turn on Heat or Cool to set a temperature.');
+    return;
+  }
+  var step = thermoUnit === 'F' ? 1 : 2;
+  var nf = lastThermo.target_f + dir * step;
+  if (nf < 55) nf = 55;
+  if (nf > 85) nf = 85;
+  if (nf === lastThermo.target_f && !thermoSendTimer) return;
+  // Optimistic: show the new setpoint now, send it after a short pause
+  // so rapid taps coalesce into one write of the final value.
+  var shown = {};
+  for (var k in lastThermo) shown[k] = lastThermo[k];
+  shown.target_f = nf;
+  renderThermo(shown);
+  if (thermoSendTimer) clearTimeout(thermoSendTimer);
+  thermoSendTimer = setTimeout(function () {
+    thermoSendTimer = null;
+    fetch('/api/thermostat/set', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target_f: nf })
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res.ok) renderThermo(res);
+      else { setStatus(res.error || 'Thermostat did not respond.'); loadThermostat(); }
+    }).catch(function () {
+      setStatus('Could not reach the thermostat.');
+      loadThermostat();
+    });
+  }, 450);
+}
+document.getElementById('clMinus').onclick = function () { stepThermo(-1); };
+document.getElementById('clPlus').onclick = function () { stepThermo(1); };
+Object.keys(CL_MODE_IDS).forEach(function (m) {
+  document.getElementById(CL_MODE_IDS[m]).onclick = function () {
+    if (lastThermo && lastThermo.mode === m) return;
+    askConfirm('Set the thermostat mode to ' + CL_MODE_LABEL[m] + '?',
+               { type: 'thermostat_mode', mode: m });
+  };
+});
+loadThermostat();
+setInterval(loadThermostat, 5000);
+
+/* ================= lists ================= */
+var currentListId = null;
+var lastState = { lists: [] };
+var pendingProposal = null;
+
+var statusEl = document.getElementById('status');
+var heardEl = document.getElementById('heard');
+var chipsEl = document.getElementById('chips');
+var itemsEl = document.getElementById('items');
+
+var statusTimer = null;
+var STATUS_DEFAULT = 'Tap the mic and speak.';
+function setStatus(t) {
+  statusEl.textContent = t;
+  if (statusTimer) clearTimeout(statusTimer);
+  statusTimer = setTimeout(function () {
+    if (!recording && !voiceBusy) { statusEl.textContent = STATUS_DEFAULT; heardEl.textContent = ''; }
+  }, 5000);
+}
+
+function currentList() {
+  for (var i = 0; i < lastState.lists.length; i++) {
+    if (lastState.lists[i].id === currentListId) return lastState.lists[i];
+  }
+  return lastState.lists[0] || null;
+}
+
+var LIST_COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#FF375F', '#64D2FF', '#FFD60A', '#FF6482'];
+function listColor(l) { return LIST_COLORS[(l.id - 1) % LIST_COLORS.length]; }
+function icon(name, size, color) {
+  var p = {
+    mic: '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    clock: '<circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/>',
+    basket: '<path d="M4.5 9.5h15l-1.4 9.3a2 2 0 0 1-2 1.7H7.9a2 2 0 0 1-2-1.7L4.5 9.5z"/><path d="M8.5 9.5 12 4l3.5 5.5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    undo: '<path d="M8.5 5.5 5 9l3.5 3.5"/><path d="M5 9h9.5a5 5 0 0 1 0 10H11"/>',
+    chevL: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+    chevR: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
+    dots: '<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>'
+  };
+  if (name === 'mic') {
+    return '<svg class="icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="' +
+      (color || 'currentColor') + '"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15A1 1 0 0 0 6.09 11c-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>';
+  }
+  return '<svg class="icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="' + (color || 'currentColor') + '" stroke-width="1.8" stroke-linecap="round" ' +
+    'stroke-linejoin="round">' + (p[name] || '') + '</svg>';
+}
+
+function render() {
+  chipsEl.innerHTML = '';
+  lastState.lists.forEach(function (l) {
+    var c = document.createElement('div');
+    c.className = 'lcard' + (currentList() && l.id === currentList().id ? ' sel' : '');
+    if (currentList() && l.id === currentList().id) {
+      c.style.boxShadow = 'inset 0 0 0 2px ' + listColor(l);
+    }
+    var open = l.items.filter(function (i) { return !i.done; }).length;
+    c.innerHTML = '<div class="lname"><span class="ldot" style="background:' + listColor(l) +
+      '"></span>' + l.name + '</div><div class="lcount">' +
+      (open === 0 ? 'All done' : open + (open === 1 ? ' item' : ' items') + ' to get') + '</div>';
+    c.onclick = function () {
+      currentListId = l.id;
+      try { localStorage.setItem('kcList', String(l.id)); } catch (e) {}
+      render();
+    };
+    chipsEl.appendChild(c);
+  });
+  var cur = currentList();
+  document.getElementById('listSummary').textContent = cur ?
+    cur.items.length + (cur.items.length === 1 ? ' item' : ' items') + ' on ' + cur.name : '';
+  itemsEl.innerHTML = '';
+  var list = currentList();
+  if (!list) { itemsEl.innerHTML = '<div class="empty">No lists yet. Say: create a list called Chores.</div>'; return; }
+  if (list.items.length === 0) {
+    itemsEl.innerHTML = '<div class="empty">This list is empty. Tap the mic to add to this list.</div>';
+    return;
+  }
+  list.items.forEach(function (it) {
+    var row = document.createElement('div');
+    row.className = 'item' + (it.done ? ' done' : '');
+    var circle = document.createElement('div');
+    circle.className = 'circle';
+    circle.textContent = it.done ? '\u2713' : '';
+    circle.onclick = function () { tapAction({ type: 'toggle_item_id', item_id: it.id }); };
+    var txt = document.createElement('div');
+    txt.className = 'txt';
+    txt.textContent = it.text;
+    var del = document.createElement('div');
+    del.className = 'del';
+    del.innerHTML = icon('x', 17, '#636366');
+    del.onclick = function () { tapAction({ type: 'delete_item_id', item_id: it.id }); };
+    row.appendChild(circle); row.appendChild(txt); row.appendChild(del);
+    itemsEl.appendChild(row);
+  });
+}
+
+function loadState() {
+  fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
+    lastState = s;
+    if (!currentList() && s.lists.length) {
+      var saved = null;
+      try { saved = localStorage.getItem('kcList'); } catch (e) {}
+      var match = s.lists.filter(function (l) { return String(l.id) === saved; });
+      currentListId = match.length ? match[0].id : s.lists[0].id;
+    }
+    render();
+  }).catch(function () { voiceBusy = false; setStatus('Could not reach the Pi.'); });
+}
+
+function tapAction(action) {
+  fetch('/api/action', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: action })
+  }).then(function (r) { return r.json(); }).then(function (res) {
+    if (res.state) { lastState = res.state; render(); }
+    if (res.message) setStatus(res.message);
+    loadThermostat();
+  }).catch(function () { setStatus('That tap did not go through.'); });
+}
+
+/* ----- confirmation card ----- */
+var confirmCard = document.getElementById('confirmCard');
+var confirmText = document.getElementById('confirmText');
+function askConfirm(text, proposal) {
+  pendingProposal = proposal;
+  confirmText.textContent = text;
+  var destructive = proposal && (proposal.kind === 'clearIngredients' ||
+    proposal.type === 'delete_list' || proposal.type === 'clear_list');
+  document.getElementById('confirmYes').className = 'cbtn' + (destructive ? ' destructive' : '');
+  confirmCard.style.display = 'block';
+}
+document.getElementById('confirmYes').onclick = function () {
+  confirmCard.style.display = 'none';
+  if (!pendingProposal) return;
+  var p = pendingProposal; pendingProposal = null;
+  if (p.kind === 'clearIngredients') {
+    fetch('/api/ingredients/clear', { method: 'POST', body: '{}' })
+      .then(function (r) { return r.json(); }).then(function (res) {
+        myIngredients = res.ingredients || [];
+        selectedIngs = {};
+        currentRecipes = [];
+        renderIngredients();
+        renderRecipes();
+        rStatusEl.textContent = 'Ingredients cleared. Tell me what you have.';
+      });
+    return;
+  }
+  if (p.kind === 'calendar') {
+    fetch('/api/calendar/apply', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ proposal: p })
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      calMsgEl.textContent = res.ok ? (res.message + ' It will appear here shortly.') :
+        (res.error || 'That did not work.');
+      setTimeout(loadCalendar, 2000);
+    }).catch(function () { voiceBusy = false; calMsgEl.textContent = 'Could not reach the Pi.'; });
+    return;
+  }
+  tapAction(p);
+};
+document.getElementById('confirmNo').onclick = function () {
+  confirmCard.style.display = 'none';
+  pendingProposal = null;
+  setStatus('Cancelled.');
+};
+
+document.getElementById('undoBtn').onclick = function () {
+  fetch('/api/undo', { method: 'POST', body: '{}' })
+    .then(function (r) { return r.json(); }).then(function (res) {
+      if (!res.ok) { setStatus(res.error || 'Nothing to undo.'); return; }
+      lastState = res.state; render();
+      setStatus(res.message || 'Undid the last change.');
+    }).catch(function () { voiceBusy = false; setStatus('Could not reach the Pi.'); });
+};
+
+/* ----- list menu ----- */
+var menuCard = document.getElementById('menuCard');
+document.getElementById('menuBtn').onclick = function () {
+  var l = currentList();
+  if (!l) return;
+  document.getElementById('menuTitle').textContent = l.name;
+  menuCard.style.display = 'block';
+};
+document.getElementById('menuClose').onclick = function () { menuCard.style.display = 'none'; };
+
+/* ================= send lists to WhatsApp ================= */
+var waCard = document.getElementById('waCard');
+var waSelected = {};
+document.getElementById('waBtn').onclick = function () {
+  waSelected = {};
+  var cur = currentList();
+  var box = document.getElementById('waList');
+  box.innerHTML = '';
+  lastState.lists.forEach(function (l) {
+    var open = l.items.filter(function (i) { return !i.done; }).length;
+    if (open === 0) return;
+    var row = document.createElement('div');
+    var isCur = cur && l.id === cur.id;
+    row.className = 'waRow' + (isCur ? ' sel' : '');
+    if (isCur) waSelected[l.id] = true;
+    row.innerHTML = '<div class="circle">' + (isCur ? '\u2713' : '') + '</div>' +
+      '<div class="txt">' + l.name + '</div><div class="cnt">' + open + ' to get</div>';
+    row.onclick = function () {
+      if (waSelected[l.id]) {
+        delete waSelected[l.id]; row.className = 'waRow';
+        row.querySelector('.circle').textContent = '';
+      } else {
+        waSelected[l.id] = true; row.className = 'waRow sel';
+        row.querySelector('.circle').textContent = '\u2713';
+      }
+    };
+    box.appendChild(row);
+  });
+  if (!box.children.length) { setStatus('Nothing to send: every list is empty or all done.'); return; }
+  waCard.style.display = 'block';
+};
+document.getElementById('waClose').onclick = function () { waCard.style.display = 'none'; };
+document.getElementById('waSend').onclick = function () {
+  var ids = Object.keys(waSelected).map(function (x) { return parseInt(x, 10); });
+  if (!ids.length) { setStatus('Pick at least one list first.'); return; }
+  waCard.style.display = 'none';
+  fetch('/api/whatsapp/queue', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ list_ids: ids })
+  }).then(function (r) { return r.json(); }).then(function (res) {
+    if (res.ok) {
+      setStatus('Queued for WhatsApp. Approve the send when prompted.');
+      watchWhatsAppOutbox(res.id);
+    }
+    else setStatus(res.error || 'Could not queue it.');
+  }).catch(function () { setStatus('Could not reach the Pi.'); });
+};
+var waWatchTimer = null;
+function watchWhatsAppOutbox(id) {
+  if (waWatchTimer) clearInterval(waWatchTimer);
+  var tries = 0;
+  waWatchTimer = setInterval(function () {
+    tries++;
+    fetch('/api/whatsapp/outbox').then(function (r) { return r.json(); }).then(function (res) {
+      var stillThere = (res.items || []).some(function (it) { return it.id === id; });
+      if (!stillThere) {
+        clearInterval(waWatchTimer); waWatchTimer = null;
+        if (statusEl.textContent.indexOf('Queued for WhatsApp') === 0) {
+          setStatus('WhatsApp request handled.');
+          setTimeout(function () {
+            if (statusEl.textContent === 'WhatsApp request handled.') setStatus('');
+          }, 8000);
+        }
+      } else if (tries > 45) {
+        clearInterval(waWatchTimer); waWatchTimer = null;
+        if (statusEl.textContent.indexOf('Queued for WhatsApp') === 0) setStatus('');
+      }
+    }).catch(function () {});
+  }, 4000);
+}
+/* ----- photo frame (test module in the recipes band) ----- */
+var pfPhotos = [], pfIdx = -1, pfFront = 'pfA';
+function pfShow(next) {
+  if (!pfPhotos.length) return;
+  pfIdx = ((next % pfPhotos.length) + pfPhotos.length) % pfPhotos.length;
+  var back = pfFront === 'pfA' ? 'pfB' : 'pfA';
+  var bEl = document.getElementById(back), fEl = document.getElementById(pfFront);
+  bEl.src = pfPhotos[pfIdx].url;
+  bEl.className = 'on'; fEl.className = '';
+  pfFront = back;
+  document.getElementById('pfCap').textContent = pfPhotos[pfIdx].caption || '';
+  document.getElementById('pfEmpty').style.display = 'none';
+}
+function pfLoad() {
+  fetch('/api/photos').then(function (r) { return r.json(); }).then(function (res) {
+    pfPhotos = res.photos || [];
+    if (pfPhotos.length) {
+      document.getElementById('pfEmpty').style.display = 'none';
+      if (pfIdx < 0) pfShow(0);
+    }
+  }).catch(function () {});
+}
+document.getElementById('pfCover').onclick = function () { pfShow(pfIdx + 1); };
+pfLoad();
+setInterval(function () { pfShow(pfIdx + 1); }, 7000);
+setInterval(pfLoad, 300000);
+
+document.getElementById('menuReload').onclick = function () { location.reload(); };
+document.getElementById('menuClear').onclick = function () {
+  var l = currentList(); menuCard.style.display = 'none';
+  if (l) askConfirm('Clear all items from "' + l.name + '"?', { type: 'clear_list', list: l.name });
+};
+document.getElementById('menuDelete').onclick = function () {
+  var l = currentList(); menuCard.style.display = 'none';
+  if (l) askConfirm('Delete the whole list "' + l.name + '"?', { type: 'delete_list', list: l.name });
+};
+
+/* ----- recording (WebAudio -> WAV, works on iOS 12 Safari) ----- */
+var audioCtx = null, stream = null, processor = null, sourceNode = null;
+var chunks = [], recording = false, sampleRate = 44100, bufferCount = 0;
+var recTarget = 'lists';
+var voiceBusy = false;
+var micBtn = document.getElementById('micBtn');
+var rMicBtn = document.getElementById('rMicBtn');
+var rStatusEl = document.getElementById('rStatus');
+var rHeardEl = document.getElementById('rHeard');
+var calMicBtn = document.getElementById('calMicBtn');
+var calMsgEl = document.getElementById('calMsg');
+function activeBtn() {
+  if (recTarget === 'recipes') return rMicBtn;
+  if (recTarget === 'calendar') return calMicBtn;
+  return micBtn;
+}
+var rStatusTimer = null;
+var RSTATUS_DEFAULT = 'Say what you have, or ask for ideas.';
+function setRecStatus(t) {
+  if (recTarget === 'recipes') {
+    rStatusEl.textContent = t;
+    if (rStatusTimer) clearTimeout(rStatusTimer);
+    rStatusTimer = setTimeout(function () {
+      if (!recording && !voiceBusy) { rStatusEl.textContent = RSTATUS_DEFAULT; rHeardEl.textContent = ''; }
+    }, 5000);
+  }
+  else if (recTarget === 'calendar') calMsgEl.textContent = t;
+  else setStatus(t);
+}
+var levelEl = document.getElementById('level');
+var barEl = document.getElementById('bar');
+var recTimer = null;
+
+function startRecording(target) {
+  if (voiceBusy) return;
+  recTarget = target || 'lists';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (window.navigator.standalone) setRecStatus('Voice needs Safari on this iPad. The home-screen app cannot use the mic.');
+    else setRecStatus('Mic not available. Open this page over HTTPS.');
+    return;
+  }
+  // Create/resume the AudioContext SYNCHRONOUSLY inside the tap handler.
+  // On iOS, a context created or resumed later (inside the getUserMedia
+  // promise) can stay suspended forever: zero audio captured.
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!audioCtx) audioCtx = new AC();
+  if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+  sampleRate = audioCtx.sampleRate;
+  setRecStatus('Opening the mic...');
+  var haveLive = false;
+  if (stream) { stream.getTracks().forEach(function (t) { if (t.readyState === 'live') haveLive = true; }); }
+  var gum = haveLive ? Promise.resolve(stream) : navigator.mediaDevices.getUserMedia({ audio: true });
+  gum.then(function (s) {
+    stream = s;
+    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+    sourceNode = audioCtx.createMediaStreamSource(stream);
+    processor = audioCtx.createScriptProcessor(4096, 1, 1);
+    chunks = [];
+    bufferCount = 0;
+    processor.onaudioprocess = function (e) {
+      var data = e.inputBuffer.getChannelData(0);
+      chunks.push(new Float32Array(data));
+      bufferCount++;
+      var sum = 0;
+      for (var i = 0; i < data.length; i++) sum += Math.abs(data[i]);
+      barEl.style.width = Math.min(100, (sum / data.length) * 300) + '%';
+    };
+    sourceNode.connect(processor);
+    processor.connect(audioCtx.destination);
+    recording = true;
+    activeBtn().innerHTML = recTarget !== 'recipes' ? '<svg width="26" height="26" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>' : '\u25A0 Tap to stop';
+    activeBtn().className = 'rec';
+    levelEl.style.display = 'block';
+    setRecStatus('Listening... speak now.');
+    recTimer = setTimeout(function () { if (recording) stopRecording(); }, 90000);
+  }).catch(function (err) {
+    setRecStatus('Mic blocked: ' + err.name);
+  });
+}
+
+function stopRecording() {
+  if (!recording) return;
+  recording = false;
+  clearTimeout(recTimer);
+  micBtn.innerHTML = icon('mic', 34, '#1A1000');
+  micBtn.className = '';
+  rMicBtn.innerHTML = icon('mic', 20, '#1A1000') + 'Ingredients / ideas';
+  rMicBtn.className = '';
+  calMicBtn.innerHTML = icon('plus', 18, '#F5A524');
+  levelEl.style.display = 'none';
+  if (processor) { processor.disconnect(); processor = null; }
+  if (sourceNode) { sourceNode.disconnect(); sourceNode = null; }
+  // Stream intentionally kept alive for the whole page session: iOS 12 Safari
+  // shows the mic permission dialog on every fresh getUserMedia call, so the
+  // stream is acquired once per page load and reused on every tap.
+  // audioCtx intentionally NOT closed: one long-lived context is reliable on iOS.
+  var totalSamples = 0;
+  for (var ci = 0; ci < chunks.length; ci++) totalSamples += chunks[ci].length;
+  if (totalSamples < sampleRate * 0.3) {
+    chunks = [];
+    setRecStatus('No audio captured (buffers: ' + bufferCount + ', state: ' +
+      (audioCtx ? audioCtx.state : '?') + '). Try once more; if it repeats, ' +
+      'fully close this Safari tab and reopen the page.');
+    return;
+  }
+  var wav = encodeWAV(chunks, sampleRate);
+  chunks = [];
+  voiceBusy = true;
+  setRecStatus('Thinking...');
+  if (recTarget === 'recipes') {
+    fetch('/api/voice/ingredients', {
+      method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res.transcript) rHeardEl.textContent = 'You said: "' + res.transcript + '"';
+      if (!res.ok) { setRecStatus(res.error || 'Something went wrong.'); return; }
+      voiceBusy = false;
+      myIngredients = res.ingredients || myIngredients;
+      renderIngredients();
+      setRecStatus(res.say || 'Updated.');
+      if (res.cuisine) setCuisine(res.cuisine);
+      if (res.want_recipes) suggestRecipes(false);
+    }).catch(function () { voiceBusy = false; setRecStatus('Could not reach the Pi.'); });
+    return;
+  }
+  if (recTarget === 'calendar') {
+    fetch('/api/voice/calendar', {
+      method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      voiceBusy = false;
+      if (!res.ok) { calMsgEl.textContent = res.error || 'Something went wrong.'; return; }
+      if (res.needs_confirm) {
+        askConfirm((res.say || 'Confirm?'), res.proposal);
+        calMsgEl.textContent = 'Check the confirmation card.';
+        return;
+      }
+      calMsgEl.textContent = res.say || 'Done.';
+      setTimeout(loadCalendar, 1500);
+    }).catch(function () { voiceBusy = false; calMsgEl.textContent = 'Could not reach the Pi.'; });
+    return;
+  }
+  var curList = currentList();
+  fetch('/api/voice', {
+    method: 'POST',
+    headers: { 'Content-Type': 'audio/wav',
+               'X-Current-List': encodeURIComponent(curList ? curList.name : '') },
+    body: wav
+  }).then(function (r) { return r.json(); }).then(function (res) {
+    if (res.transcript) heardEl.textContent = 'You said: "' + res.transcript + '"';
+    voiceBusy = false;
+    if (!res.ok) { setStatus(res.error || 'Something went wrong.'); return; }
+    if (res.needs_confirm) {
+      askConfirm((res.say || 'Confirm?'), res.proposal);
+      setStatus('That needs your confirmation.');
+      return;
+    }
+    if (res.state) { lastState = res.state; render(); }
+    setStatus(res.say || res.message || 'Done.');
+  }).catch(function () { voiceBusy = false; setStatus('Could not reach the Pi.'); });
+}
+
+micBtn.onclick = function () { if (recording) stopRecording(); else startRecording('lists'); };
+rMicBtn.onclick = function () { if (recording) stopRecording(); else startRecording('recipes'); };
+calMicBtn.onclick = function () { if (recording) stopRecording(); else startRecording('calendar'); };
+
+function encodeWAV(buffers, srcRate) {
+  var total = 0, i;
+  for (i = 0; i < buffers.length; i++) total += buffers[i].length;
+  var merged = new Float32Array(total);
+  var off = 0;
+  for (i = 0; i < buffers.length; i++) { merged.set(buffers[i], off); off += buffers[i].length; }
+  var targetRate = 16000;
+  var ratio = srcRate / targetRate;
+  var outLen = Math.floor(merged.length / ratio);
+  var buf = new ArrayBuffer(44 + outLen * 2);
+  var view = new DataView(buf);
+  function ws(pos, s) { for (var k = 0; k < s.length; k++) view.setUint8(pos + k, s.charCodeAt(k)); }
+  ws(0, 'RIFF'); view.setUint32(4, 36 + outLen * 2, true); ws(8, 'WAVE');
+  ws(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true); view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true); view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true); ws(36, 'data'); view.setUint32(40, outLen * 2, true);
+  for (i = 0; i < outLen; i++) {
+    var v = merged[Math.floor(i * ratio)];
+    v = Math.max(-1, Math.min(1, v));
+    view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7FFF, true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+/* ================= recipes ================= */
+var myIngredients = [];
+var selectedIngs = {};
+var CUISINES = ['All', 'Indian', 'Thai', 'Japanese', 'Mexican', 'Italian', 'Mediterranean'];
+var myCuisine = 'All';
+var shownRecipes = [];
+var currentRecipes = [];
+
+function setCuisine(c) {
+  for (var i = 0; i < CUISINES.length; i++) {
+    if (CUISINES[i].toLowerCase() === String(c).toLowerCase()) { myCuisine = CUISINES[i]; break; }
+  }
+  renderCuisines();
+}
+function renderCuisines() {
+  var el = document.getElementById('raCuisines');
+  el.innerHTML = '';
+  CUISINES.forEach(function (c) {
+    var p = document.createElement('span');
+    p.className = 'pill' + (c === myCuisine ? ' sel' : '');
+    p.textContent = c;
+    p.onclick = function () { myCuisine = c; renderCuisines(); suggestRecipes(false); };
+    el.appendChild(p);
+  });
+}
+function renderIngredients() {
+  renderIngredientsInto(document.getElementById('ingChips'));
+  renderIngredientsInto(document.getElementById('raIngs'));
+}
+function renderIngredientsInto(el) {
+  if (!el) return;
+  el.innerHTML = '';
+  if (!myIngredients.length) {
+    el.innerHTML = '<div class="empty">No ingredients yet. Use the mic below: "I have spinach, paneer and chickpeas".</div>';
+    return;
+  }
+  myIngredients.forEach(function (name) {
+    var chip = document.createElement('span');
+    chip.className = 'ing' + (selectedIngs[name] ? ' sel' : '');
+    chip.textContent = name;
+    chip.onclick = function () {
+      if (selectedIngs[name]) delete selectedIngs[name]; else selectedIngs[name] = true;
+      renderIngredients();
+      rStatusEl.textContent = 'Selected. Tap "Find recipes" when ready.';
+    };
+    el.appendChild(chip);
+  });
+}
+function loadIngredients() {
+  fetch('/api/ingredients').then(function (r) { return r.json(); }).then(function (res) {
+    myIngredients = res.ingredients || [];
+    renderIngredients();
+  }).catch(function () {});
+}
+function selectedList() {
+  var out = [];
+  for (var k in selectedIngs) if (selectedIngs[k]) out.push(k);
+  return out;
+}
+function groceryListName() {
+  for (var i = 0; i < lastState.lists.length; i++) {
+    if (lastState.lists[i].name.toLowerCase() === 'groceries') return lastState.lists[i].name;
+  }
+  return lastState.lists.length ? lastState.lists[0].name : 'Groceries';
+}
+function suggestRecipes(fresh) {
+  if (!myIngredients.length) { rStatusEl.textContent = 'Add some ingredients first.'; return; }
+  rStatusEl.textContent = 'Finding recipes...';
+  var exclude = fresh ? shownRecipes : [];
+  if (fresh) { shownRecipes = []; document.getElementById('raList').innerHTML = ''; }
+  fetch('/api/recipes/suggest', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ selected: selectedList(), cuisine: myCuisine, exclude: exclude })
+  }).then(function (r) { return r.json(); }).then(function (res) {
+    if (!res.ok) { rStatusEl.textContent = res.error || 'Recipe search failed.'; return; }
+    currentRecipes = res.recipes || [];
+    currentRecipes.forEach(function (rc) { shownRecipes.push(rc.name); });
+    renderRecipes();
+    openRecipesApp();
+    var msg = currentRecipes.length ?
+      currentRecipes.length + ' ideas. Tap a dish for the full recipe.' : 'No ideas for that mix. Try another cuisine.';
+    rStatusEl.textContent = msg;
+    document.getElementById('raStatus').textContent = msg;
+  }).catch(function () { rStatusEl.textContent = 'Could not reach the Pi.'; });
+}
+var detailRecipe = null;
+var fullCache = {};
+function closeRecipe() {
+  detailRecipe = null;
+  document.getElementById('recipeFull').style.display = 'none';
+}
+document.getElementById('rfBack').onclick = closeRecipe;
+document.getElementById('rfCooked').onclick = function () {
+  if (!detailRecipe) return;
+  fetch('/api/recipes/cooked', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: detailRecipe.name, recipe: detailRecipe })
+  }).then(function (r) { return r.json(); }).then(function (res) {
+    rStatusEl.textContent = res.message || 'Saved.';
+    closeRecipe();
+  });
+};
+function renderFullRecipe(rc, full) {
+  var missing = (full.ingredients || []).filter(function (i) { return !i.have; });
+  document.getElementById('rfTitle').textContent = full.name || rc.name;
+  document.getElementById('rfMeta').innerHTML =
+    '<div class="stat"><div class="lab">Time</div><div class="val">' +
+      (full.time_mins ? full.time_mins + ' min' : '—') + '</div></div>' +
+    '<div class="stat"><div class="lab">Serves</div><div class="val">' +
+      (full.servings || '—') + '</div></div>' +
+    '<div class="stat"><div class="lab">Status</div><div class="val' +
+      (missing.length === 0 ? ' ready' : '') + '">' +
+      (missing.length === 0 ? 'Ready to cook' : missing.length + ' to get') + '</div></div>';
+  var html = '<div class="secLabel">Ingredients</div>';
+  (full.ingredients || []).forEach(function (ing) {
+    html += '<div class="ingRow"><div class="qty">' + (ing.qty || '') + '</div>' +
+      '<div class="iname">' + ing.item + '</div>' +
+      (ing.have ? '<span class="haveIc">' + icon('check', 16, '#3ED97E') + '</span>' :
+        '<button class="addBtn" data-m="' + ing.item + '">' + icon('plus', 16, '#F5A524') + '</button>') +
+      '</div>';
+  });
+  html += '<div class="secLabel">Method</div>';
+  (full.steps || []).forEach(function (st, i) {
+    html += '<div class="stepRow"><div class="stepNum">' + (i + 1) + '</div>' +
+      '<div class="stepTxt">' + st + '</div></div>';
+  });
+  if (full.note) html += '<div class="secLabel">Note</div><div>' + full.note + '</div>';
+  if (rc.pantry_note) html += '<div class="secLabel">Pantry assumed</div><div>' + rc.pantry_note + '</div>';
+  if (rc.swap) html += '<div class="secLabel">Swap</div><div>' + rc.swap + '</div>';
+  if (rc.pairing) html += '<div class="secLabel">Pairs with</div><div>' + rc.pairing + '</div>';
+  var body = document.getElementById('rfBody');
+  body.innerHTML = html;
+  body.onclick = function (e) {
+    var btn = e.target;
+    while (btn && btn.className !== 'addBtn' && btn !== body) btn = btn.parentNode;
+    if (btn && btn.className === 'addBtn') {
+      var item = btn.getAttribute('data-m');
+      tapAction({ type: 'add_items', list: groceryListName(), items: [item] });
+      btn.className = 'addBtn added';
+      btn.innerHTML = icon('check', 16, '#3ED97E');
+    }
+  };
+}
+function openRecipe(rc) {
+  detailRecipe = rc;
+  document.getElementById('recipeFull').style.display = 'flex';
+  document.getElementById('rfScroll').scrollTop = 0;
+  document.getElementById('rfTitle').textContent = rc.name;
+  document.getElementById('rfMeta').innerHTML = '';
+  if (fullCache[rc.name]) { renderFullRecipe(rc, fullCache[rc.name]); return; }
+  document.getElementById('rfBody').innerHTML =
+    '<div class="rfLoading">Getting the full recipe for ' + rc.name + '...</div>';
+  fetch('/api/recipes/detail', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: rc.name, uses: rc.uses || [] })
+  }).then(function (r) { return r.json(); }).then(function (res) {
+    if (!res.ok) {
+      document.getElementById('rfBody').innerHTML =
+        '<div class="rfLoading">' + (res.error || 'That did not work.') + '</div>';
+      return;
+    }
+    fullCache[rc.name] = res.recipe;
+    if (detailRecipe && detailRecipe.name === rc.name) renderFullRecipe(rc, res.recipe);
+  }).catch(function () {
+    document.getElementById('rfBody').innerHTML =
+      '<div class="rfLoading">Could not reach the Pi.</div>';
+  });
+}
+function openRecipesApp() { document.getElementById('recipesApp').style.display = 'flex'; }
+function closeRecipesApp() { document.getElementById('recipesApp').style.display = 'none'; }
+document.getElementById('raBack').onclick = closeRecipesApp;
+document.getElementById('raFind').onclick = function () { shownRecipes = []; suggestRecipes(false); };
+document.getElementById('raClear').onclick = function () { document.getElementById('clearIngBtn').click(); };
+function renderRecipes() {
+  closeRecipe();
+  var el = document.getElementById('raList');
+  el.innerHTML = '';
+  currentRecipes.forEach(function (rc) {
+    var missing = rc.missing_main || [];
+    var card = document.createElement('div');
+    card.className = 'rcard';
+    var badge = missing.length === 0 ?
+      '<span class="badge">Ready</span>' :
+      '<span class="badge miss">' + missing.length + ' missing</span>';
+    card.innerHTML = '<div class="rrow"><div class="rbody">' +
+      '<div class="rname">' + rc.name + '</div>' +
+      '<div class="rmeta">' +
+      (rc.time_mins ? '<span class="mi">' + icon('clock', 15, '#AEAEB2') + rc.time_mins + ' min</span>' : '') +
+      '<span class="mi">' + icon('basket', 15, '#AEAEB2') + (rc.uses || []).length + ' ingredients</span>' +
+      badge + '</div></div>' +
+      '<div class="rchev">' + icon('chevR', 18, '#8A7F74') + '</div></div>';
+    card.onclick = function () { openRecipe(rc); };
+    el.appendChild(card);
+  });
+}
+document.getElementById('raMore').onclick = function () { suggestRecipes(true); };
+document.getElementById('clearIngBtn').onclick = function () {
+  if (!myIngredients.length) { rStatusEl.textContent = 'No ingredients to clear.'; return; }
+  askConfirm('Clear all ' + myIngredients.length + ' ingredients? You can add them again by voice.',
+             { kind: 'clearIngredients' });
+};
+document.getElementById('findBtn').onclick = function () { shownRecipes = []; openRecipesApp(); suggestRecipes(false); };
+renderCuisines();
+loadIngredients();
+micBtn.innerHTML = icon('mic', 34, '#1A1000');
+rMicBtn.innerHTML = icon('mic', 20, '#1A1000') + 'Ingredients / ideas';
+calMicBtn.innerHTML = icon('plus', 18, '#F5A524');
+document.getElementById('undoBtn').innerHTML = icon('undo', 15, '#fff') + 'Undo';
+document.getElementById('menuBtn').innerHTML = icon('dots', 18, '#fff');
+document.getElementById('waBtn').innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>Send';
+document.getElementById('rfBack').innerHTML = icon('chevL', 16, '#F5EFE8') + 'Recipes';
+document.getElementById('raBack').innerHTML = icon('chevL', 16, '#F5EFE8') + 'Dashboard';
+
+
+loadState();
+setInterval(loadState, 30000);
+
+</script>
+</body>
+</html>

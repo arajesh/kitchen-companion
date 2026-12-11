@@ -1,0 +1,36 @@
+# Secrets and local config — never commit these
+config.env
+.env
+*.crt
+*.key
+*.pem
+gemini-key
+our-calendar-ical.url
+google-client.json
+google-token.json
+homekit.json
+
+# Runtime data
+app/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+__pycache__/
+*.pyc
+
+# Local virtualenv (optional HomeKit support)
+app/hkvenv/
+.venv/
+
+# Personal photos: the repo ships stock images in app/photos/ and
+# app/demo-photos/. If you add your own family photos, keep them out
+# of git by uncommenting the next line (stock files already tracked
+# stay tracked).
+# app/photos/
+app/photos/*.jpg
+app/photos/*.png
+app/demo-photos/*.jpg
+app/demo-photos/*.png
+docs/screenshot.png
+app/static/apple-touch-icon.png

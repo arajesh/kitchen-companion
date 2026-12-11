@@ -1,0 +1,7 @@
+# The dashboard server itself is Python standard library only.
+# These are ONLY needed for the optional HomeKit thermostat support
+# (app/hk_state.py, app/hk_daemon.py, tools/hk_pair.py).
+# Install into a venv, e.g.:  python3 -m venv app/hkvenv &&
+#   app/hkvenv/bin/pip install -r requirements.txt
+aiohomekit>=4.0
+zeroconf
