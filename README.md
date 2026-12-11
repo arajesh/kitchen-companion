@@ -7,6 +7,8 @@ weather, a photo frame, and optionally your thermostat — and you mostly
 talk to it.
 
 
+![Kitchen Companion dashboard in demo mode](docs/screenshot%20(1).png)
+
 *Screenshot is the built-in demo mode (`?demo=1`) with sample data and
 stock photos, so nothing personal is in it.*
 
